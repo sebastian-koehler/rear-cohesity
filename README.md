@@ -102,6 +102,59 @@ diff -ru source/usr/share/rear/verify/COH <target-root>/verify/COH
 
 No output means a clean match.
 
+## Known distro gotchas (`rear mkrescue`)
+
+These aren't bugs in this overlay — they're pre-existing gaps in how `rear
+mkrescue` resolves EFI boot tooling and shared library dependencies on
+certain distros, caught while validating this package on real RHEL and
+Ubuntu test clients. Worth checking *before* your first `mkrescue` on a
+fresh/minimal install, since the second one is harder to diagnose from the
+log alone.
+
+- **RHEL 9 (minimal install): missing `grub2-efi-x64-modules`.** A minimal
+  RHEL 9 clone can have `grub2-mkstandalone`/`grub2-probe` installed but no
+  `/usr/lib/grub/x86_64-efi/moddep.lst` — the actual EFI GRUB2 *modules*,
+  a separate package. Without it, `mkrescue` fails outright at
+  `250_populate_efibootimg.sh`:
+  ```
+  grub2-mkstandalone: error: /usr/lib/grub/x86_64-efi/modinfo.sh doesn't exist.
+  ```
+  Fix: `dnf install grub2-efi-x64-modules` before running `mkrescue`.
+
+- **Debian/Ubuntu: `ldconfig` doesn't recurse into subdirectories.**
+  Modern systemd packaging on Debian-family distros splits
+  `libsystemd-core-<ver>.so` out from the public binaries, with its own
+  further dependency on `libsystemd-shared-<ver>.so` — both living in
+  `/usr/lib/<arch>/systemd/`, a *subdirectory* `ldconfig` never scans
+  unless that exact path is listed in `/etc/ld.so.conf.d/*.conf` (it does
+  not recurse into subdirectories of the paths it does scan). `rear
+  mkrescue`'s own post-copy library check then reports:
+  ```
+  /usr/lib/x86_64-linux-gnu/systemd/libsystemd-core-255.so requires additional libraries
+  	libsystemd-shared-255.so => not found
+  ```
+  This is non-fatal — `mkrescue` still writes the ISO — but the rescue
+  environment's systemd may not actually work once booted. Adding the
+  missing file via `COPY_AS_IS` in `local.conf` does **not** fix it (the
+  file landing in the rescue root isn't the same as it being resolvable
+  through the dynamic linker's search path). The real fix, on the live
+  client, before `mkrescue`:
+  ```
+  echo /usr/lib/x86_64-linux-gnu/systemd > /etc/ld.so.conf.d/systemd-libs.conf
+  ldconfig
+  ```
+  Confirm with `ldconfig -p | grep libsystemd-shared` before rebuilding.
+
+- **Thin-provisioned virtual disks (VMware etc.): `mkfs` discard/TRIM is
+  slow.** Both `mkfs.xfs` and `mke2fs` discard the whole block device by
+  default, which can take several minutes against a thin-provisioned
+  virtual disk for no benefit in a rescue-recovery context. rear exposes
+  `MKFS_XFS_OPTIONS="-K"` for XFS; there's no equivalent rear variable for
+  ext2/3/4 (rear's own `mkfs -t ext4 ...` invocation has no options hook at
+  all), so skip it via `/etc/mke2fs.conf`'s `[defaults]` section
+  (`discard = 0`) instead if an ext-family root filesystem is taking a
+  long time to build.
+
 ## Notes
 
 - This package only ever touches the specific NBU/COH-owned paths listed
