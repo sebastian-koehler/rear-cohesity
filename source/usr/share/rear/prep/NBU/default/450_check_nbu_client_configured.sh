@@ -51,22 +51,29 @@ nbu_bplist_since=$( date -d "-1 month" "+%m/%d/%Y" )
 # unions every file in the window).
 is_false "$NBU_TRUE_IMAGE_RESTORE" || nbu_bplist_tir_flag="-T"
 
+if test -z "$nbu_bplist_tir_flag" ; then
+	LogPrintError "WARNING: True Image Restore is disabled (NBU_TRUE_IMAGE_RESTORE=false).
+Without TIR, a Point-In-Time restore of a full backup plus subsequent
+incremental backups may incorrectly restore files or folders deleted
+before the picked incremental. Enable 'Collect true image restore
+information' (with move detection) in the Attributes tab of the policy
+that backs up this client, then remove NBU_TRUE_IMAGE_RESTORE from
+local.conf/site.conf. TIR is enabled by default and gives the best DR
+experience."
+fi
+
 Log "Running: $nbu_bplist $nbu_bplist_tir_flag -s $nbu_bplist_since /"
 "$nbu_bplist" $nbu_bplist_tir_flag -s "$nbu_bplist_since" / >/dev/null 2>&1
 rc=$?
-if [ -n "$nbu_bplist_tir_flag" ] && [ $rc -eq 227 ] ; then
-	if is_true "$NBU_TRUE_IMAGE_RESTORE" ; then
-		Error "No backups with TIR information in the NetBackup catalog for this client.
-Files deleted after a full backup but before a later incremental would be
-incorrectly restored during a Point-In-Time restore. Enable 'Collect true
-image restore information' (with move detection) in the Attributes tab of
-the policy that backs up this client, or set NBU_TRUE_IMAGE_RESTORE=false
-in local.conf/site.conf to back up anyway."
+if [ $rc -eq 227 ] ; then
+	# With -T, 227 means: backups exist but none carry TIR info (or there
+	# are no backups at all - either way the policy/toggle needs fixing).
+	# Without -T (NBU_TRUE_IMAGE_RESTORE=false), 227 can only mean there
+	# are no backups at all.
+	if [ -n "$nbu_bplist_tir_flag" ] ; then
+		Error "No backups with TIR information in the NetBackup catalog for this client."
 	else
-		LogPrint "WARNING: No backups with TIR information in the NetBackup catalog for this client.
-(NBU_TRUE_IMAGE_RESTORE=false, continuing anyway). Files deleted after a
-full backup but before a later incremental will be incorrectly restored
-during a Point-In-Time restore."
+		Error "No backups in the NetBackup catalog for this client."
 	fi
 elif [ $rc -gt 0 ] ; then
 	Error "Netbackup 'bplist' check failed with error code ${rc}.

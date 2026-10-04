@@ -7,7 +7,18 @@
 # NetBackup client to stay operational after reboot, without another
 # manual token enrollment. Skipped on a cross restore, since the
 # enrolled material belongs to the destination client, not the
-# restored source.
+# restored source. Also skipped when CLIENT_NAME was renamed for this
+# rescue boot: the restored /etc/hostname (from the backup) takes over
+# again on the next reboot, so a cert enrolled under the temporary
+# rescue hostname would no longer match the recovered system's real
+# hostname.
+
+if is_true "$NBU_CLIENT_RENAMED" ; then
+	LogPrint "CLIENT_NAME was changed for this rescue boot ($NBU_CLIENT_ORIGINAL -> $NBU_CLIENT_NAME)."
+	LogPrint "Skipping vxss/webtruststore/credcache copy. The certificate enrolled here belongs to that temporary hostname, not the hostname the recovered system boots back up as."
+	LogPrint "The NetBackup client certificate must be reissued after the recovered system has rebooted under its real hostname."
+	return
+fi
 
 if test -n "$NBU_CLIENT_SOURCE" \
 	&& test "$( echo "$NBU_CLIENT_SOURCE" | tr '[:upper:]' '[:lower:]' )" != "$( echo "$NBU_CLIENT_NAME" | tr '[:upper:]' '[:lower:]' )" ; then
