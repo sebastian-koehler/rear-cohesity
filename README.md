@@ -173,3 +173,8 @@ rear 2.6's `build/default/990_verify_rootfs.sh` has no `LD_LIBRARY_PATH_FOR_BACK
 hook, so its `ldd` check can't find the bundled COH libraries and `rear mkbackup` fails with
 "required libraries are missing". `build/COH/default/980_coh_nonfatal_missing_libs.sh` makes
 that check warn-only for the agent's files. It does nothing on rear 2.7+.
+
+It also adds `build/COH/default/004_var_run_symlink.sh`. rear 2.6 ships `/var/run` as a real
+directory, so systemd (which rewrites `PIDFile=/var/run/...` to `/run/...`) never finds the
+agent's PID file and `cohesity-agent.service` keeps restarting. The script makes it a symlink
+to `../run`, like rear 2.9 does.
