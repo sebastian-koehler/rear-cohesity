@@ -8,7 +8,7 @@
 # file-level overlay:
 #
 #   - usr/share/rear/{prep,rescue,verify,restore,finalize}/NBU/   (NBU scripts)
-#   - usr/share/rear/{prep,rescue,verify,restore}/COH/            (COH scripts)
+#   - usr/share/rear/{build,prep,rescue,verify,restore}/COH/            (COH scripts)
 #   - usr/share/rear/skel/{NBU,COH}/                              (rescue skeletons)
 #   - usr/share/rear/conf/default.conf                            (BACKUP=NBU and BACKUP=COH blocks only)
 #   - doc/user-guide/20-Cohesity-NBU.md, 19-Cohesity-COH.md        (reference docs, copied as-is)
@@ -50,7 +50,7 @@ BACKUP_DIR="$SCRIPT_DIR/backups"
 # --- backends this package carries, and the stage directories each owns ---
 BACKENDS=( NBU COH )
 NBU_DIRS=( prep/NBU rescue/NBU verify/NBU restore/NBU finalize/NBU skel/NBU )
-COH_DIRS=( prep/COH rescue/COH verify/COH restore/COH skel/COH )
+COH_DIRS=( build/COH prep/COH rescue/COH verify/COH restore/COH skel/COH )
 DOC_ITEMS=( doc/user-guide/20-Cohesity-NBU.md doc/user-guide/19-Cohesity-COH.md )
 
 # --- every path these backends own, relative to TARGET_ROOT/SOURCE_SHARE,

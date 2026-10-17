@@ -28,6 +28,7 @@ source/                     the files it overlays, mirroring rear's own layout
   doc/user-guide/19-Cohesity-COH.md
   doc/user-guide/20-Cohesity-NBU.md
   usr/share/rear/
+    build/COH/...          (rear < 2.7 workaround, see README)
     prep/{NBU,COH}/...
     rescue/{NBU,COH}/...
     verify/{NBU,COH}/...
@@ -165,3 +166,10 @@ log alone.
   changed. Re-run `apply-cohesity-overlay.sh` after any such upgrade to
   reapply it.
 - Requires `bash`, `tar`, `awk`, and `sed` on the target — no extra tooling.
+
+## rear 2.6 (RHEL 8/9 AppStream)
+
+rear 2.6's `build/default/990_verify_rootfs.sh` has no `LD_LIBRARY_PATH_FOR_BACKUP_TOOL`
+hook, so its `ldd` check can't find the bundled COH libraries and `rear mkbackup` fails with
+"required libraries are missing". `build/COH/default/980_coh_nonfatal_missing_libs.sh` makes
+that check warn-only for the agent's files. It does nothing on rear 2.7+.
