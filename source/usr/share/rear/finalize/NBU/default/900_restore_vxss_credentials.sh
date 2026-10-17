@@ -14,18 +14,18 @@
 # hostname.
 
 if is_true "$NBU_CLIENT_RENAMED" ; then
-	LogPrint "CLIENT_NAME was changed for this rescue boot ($NBU_CLIENT_ORIGINAL -> $NBU_CLIENT_NAME)."
-	LogPrint "Skipping vxss/webtruststore/credcache copy. The certificate enrolled here belongs to that temporary hostname, not the hostname the recovered system boots back up as."
-	LogPrint "The NetBackup client certificate must be reissued after the recovered system has rebooted under its real hostname."
-	return
+    LogPrint "CLIENT_NAME was changed for this rescue boot ($NBU_CLIENT_ORIGINAL -> $NBU_CLIENT_NAME)."
+    LogPrint "Skipping vxss/webtruststore/credcache copy. The certificate enrolled here belongs to that temporary hostname, not the hostname the recovered system boots back up as."
+    LogPrint "The NetBackup client certificate must be reissued after the recovered system has rebooted under its real hostname."
+    return
 fi
 
 if test -n "$NBU_CLIENT_SOURCE" \
-	&& test "$( echo "$NBU_CLIENT_SOURCE" | tr '[:upper:]' '[:lower:]' )" != "$( echo "$NBU_CLIENT_NAME" | tr '[:upper:]' '[:lower:]' )" ; then
-	LogPrint "This was a cross restore ($NBU_CLIENT_SOURCE's backup onto $NBU_CLIENT_NAME)."
-	LogPrint "Skipping vxss/webtruststore/credcache copy. The material enrolled belongs to $NBU_CLIENT_NAME, not $NBU_CLIENT_SOURCE."
-        LogPrint "The NetBackup client on the recovered system may need to be re-enrolled manually."
-	return
+    && test "${NBU_CLIENT_SOURCE,,}" != "${NBU_CLIENT_NAME,,}" ; then
+    LogPrint "This was a cross restore ($NBU_CLIENT_SOURCE's backup onto $NBU_CLIENT_NAME)."
+    LogPrint "Skipping vxss/webtruststore/credcache copy. The material enrolled belongs to $NBU_CLIENT_NAME, not $NBU_CLIENT_SOURCE."
+    LogPrint "The NetBackup client on the recovered system may need to be re-enrolled manually."
+    return
 fi
 
 # Directory pairs to mirror from this rescue system onto the recovered disk,
@@ -62,11 +62,9 @@ for (( i = 0; i < ${#nbu_security_dirs[@]}; i++ )) ; do
     cp_rc=$?
     test $cp_rc -eq 0 || LogPrintError "Failed to copy $nbu_dir content to $nbu_target_dir (cp exit code $cp_rc)."
 
-    # Verify both that the target directory's content (pre-existing plus
-    # newly copied) is intact, and specifically that the actual credential
-    # material landed, the thing NetBackup actually needs on next start:
+    # Check the credential material itself landed, that is what NetBackup
+    # needs on next start:
     if test $cp_rc -eq 0 \
-        && test -n "$( ls -A "$nbu_target_dir" 2>/dev/null )" \
         && test -n "$( ls -A "$nbu_target_dir/$proof" 2>/dev/null )" ; then
         LogPrint "NetBackup client credentials restored from $nbu_dir."
     else

@@ -8,39 +8,23 @@
 # 'bprestore' end time. True Image Restore (TIR) provides the actual
 # accuracy needed for a correct Point-In-Time restore.
 
-NBU_ENDTIME=()
+NBU_ENDTIME=""
 
-local answer="" valid_date_and_time_input="" nbu_endtime_date="" nbu_endtime_time=""
+local answer=""
 local nbu_catalog_output="" nbu_catalog_rc=0 nbu_catalog_line=""
-local nbu_catalog_header_line="" nbu_catalog_index=0 nbu_catalog_number="" nbu_catalog_tir_flag=""
-local nbu_tir_status=""
+local nbu_catalog_header_line="" nbu_catalog_index=0 nbu_catalog_number=""
+local nbu_tir_status="disabled"
 local nbu_bpclimagelist=/usr/openv/netbackup/bin/bpclimagelist
-local nbu_tir_enabled="yes"
-local nbu_catalog_lines=() nbu_catalog_dates=() nbu_catalog_times=() nbu_catalog_header=()
+local nbu_catalog_lines=() nbu_catalog_stamps=() nbu_catalog_header=()
 
-# Show what NetBackup actually has in its catalog for the restore source
-# client, so the operator can pick a backup instead of typing a date/time
-# from memory. 'bpclimagelist' has no policy-type filter matching 'bprestore's
-# hardcoded "-t 0" (Standard) restore type. Its own "-t" is the backup TYPE
-# (FULL/INCR/CINC/...), not the policy type, so this deliberately lists all
-# of the client's images rather than pass a filter that isn't equivalent.
-# -Listseconds is required for enough precision to tell same-day backups
-# apart, since that is exactly what "bprestore -e" needs to disambiguate them.
-# -T lists only backups with True Image Restore info, so the
-# picker only offers backups that can be correctly Point-In-Time restored.
-#
-# Resolve NBU_TRUE_IMAGE_RESTORE's tri-state (is_true/is_false: unset/empty
-# is neither) to one definite yes/no once, used below both for this -T flag
-# and for the closing summary message. Testing the same variable twice
-# with opposite-polarity helpers let the flag and the message disagree
-# whenever the variable was unset (ships set to "true" in conf/default.conf,
-# so this was latent, not visible in practice).
-is_false "$NBU_TRUE_IMAGE_RESTORE" && nbu_tir_enabled="no"
-test "$nbu_tir_enabled" = "yes" && nbu_catalog_tir_flag="-T"
+# List the source client's catalog backups so the operator can pick one.
+# No policy-type filter: 'bpclimagelist -t' is the backup type, not the
+# policy type 'bprestore -t 0' uses. -Listseconds tells same-day backups
+# apart. -T (NBU_TIR_FLAG) lists only backups with TIR info.
 LogPrint ""
 while true ; do
     LogPrint "Querying the NetBackup catalog for $NBU_CLIENT_SOURCE's backups..."
-    nbu_catalog_output=$( "$nbu_bpclimagelist" -Listseconds -client "$NBU_CLIENT_SOURCE" $nbu_catalog_tir_flag 2>&1 )
+    nbu_catalog_output=$( "$nbu_bpclimagelist" -Listseconds -client "$NBU_CLIENT_SOURCE" $NBU_TIR_FLAG 2>&1 )
     nbu_catalog_rc=$?
     test $nbu_catalog_rc -eq 135 || break
     # EXIT STATUS 135: the source client is not yet authorized as an altname
@@ -58,22 +42,18 @@ while true ; do
     fi
 done
 
-if [ $nbu_catalog_rc -eq 0 ] ; then
-    # Match only actual data rows (leading "mm/dd/yyyy HH:MM:SS"), which skips
-    # the header and dashed separator line regardless of later column widths.
-    # Keep whatever precedes the first data row (the column header and its
-    # dashed underline) so the trailing columns (Files/KB/Policy/...) remain
-    # readable once each data row gets a "N) " selection number prefixed:
-    while read -r nbu_catalog_line ; do
-        if [[ "$nbu_catalog_line" =~ ^([0-9]{2}/[0-9]{2}/[0-9]{4})[[:space:]]+([0-9]{2}:[0-9]{2}:[0-9]{2}) ]] ; then
-            nbu_catalog_lines+=( "$nbu_catalog_line" )
-            nbu_catalog_dates+=( "${BASH_REMATCH[1]}" )
-            nbu_catalog_times+=( "${BASH_REMATCH[2]}" )
-        elif test ${#nbu_catalog_lines[@]} -eq 0 ; then
-            nbu_catalog_header+=( "$nbu_catalog_line" )
-        fi
-    done <<< "$nbu_catalog_output"
-fi
+test $nbu_catalog_rc -eq 0 || Error "Could not query the NetBackup catalog for $NBU_CLIENT_SOURCE ('bpclimagelist' rc=$nbu_catalog_rc)."
+
+# Data rows start with "mm/dd/yyyy HH:MM:SS". Keep what precedes the
+# first one (column header) to show above the numbered list:
+while read -r nbu_catalog_line ; do
+    if [[ "$nbu_catalog_line" =~ ^([0-9]{2}/[0-9]{2}/[0-9]{4})[[:space:]]+([0-9]{2}:[0-9]{2}:[0-9]{2}) ]] ; then
+        nbu_catalog_lines+=( "$nbu_catalog_line" )
+        nbu_catalog_stamps+=( "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" )
+    elif test ${#nbu_catalog_lines[@]} -eq 0 ; then
+        nbu_catalog_header+=( "$nbu_catalog_line" )
+    fi
+done <<< "$nbu_catalog_output"
 
 if [ ${#nbu_catalog_lines[@]} -gt 0 ] ; then
     UserOutput ""
@@ -92,9 +72,6 @@ if [ ${#nbu_catalog_lines[@]} -gt 0 ] ; then
     UserOutput "Press only ENTER to restore the most recent available backup"
     UserOutput "or enter a number above to restore that Point-In-Time backup."
 else
-    if [ $nbu_catalog_rc -ne 0 ] ; then
-        Error "Could not query the NetBackup catalog for $NBU_CLIENT_SOURCE ('bpclimagelist' rc=$nbu_catalog_rc)."
-    fi
     LogPrintError "The NetBackup catalog query for $NBU_CLIENT_SOURCE returned no matching backups ('bpclimagelist' rc=0)."
     UserOutput ""
     UserOutput "NetBackup restores by default the latest backup data."
@@ -121,8 +98,7 @@ while true ; do
     fi
     # A number picks straight from the catalog list shown above, already valid, no need to re-validate:
     if [[ "$answer" =~ ^[0-9]+$ ]] && [ "$answer" -ge 1 ] && [ "$answer" -le ${#nbu_catalog_lines[@]} ] ; then
-        nbu_endtime_date="${nbu_catalog_dates[$(( answer - 1 ))]}"
-        nbu_endtime_time="${nbu_catalog_times[$(( answer - 1 ))]}"
+        NBU_ENDTIME="${nbu_catalog_stamps[$(( answer - 1 ))]}"
         break
     fi
     # Otherwise only accept the exact documented format. Reject anything else
@@ -132,26 +108,13 @@ while true ; do
         LogPrintError "Invalid catalog number or date/time '$answer' specified."
         continue
     fi
-    # Try to do NetBackup Point-In-Time Restore provided the user input is a valid calendar date and time:
-    valid_date_and_time_input="yes"
-    # Validate date:
-    nbu_endtime_date=$( date -d "$answer" +%m/%d/%Y ) || valid_date_and_time_input="no"
-    # Validate time:
-    nbu_endtime_time=$( date -d "$answer" +%T ) || valid_date_and_time_input="no"
-    # Exit the while loop when the user input is valid date and time:
-    is_true "$valid_date_and_time_input" && break
-    # Show the user that his input is invalid and do the the while loop again:
+    # Accept only a valid calendar date and time (date -d rejects e.g. 13/45/2026):
+    NBU_ENDTIME=$( date -d "$answer" '+%m/%d/%Y %T' ) && break
     LogPrintError "Invalid catalog number or date/time '$answer' specified."
 done
 
-# Do NetBackup Point-In-Time Restore:
-NBU_ENDTIME=( "$nbu_endtime_date" )
-# When also an actual time was specified (i.e. when it is not "00:00:00") add it:
-test "$nbu_endtime_time" != "00:00:00" && NBU_ENDTIME+=( "$nbu_endtime_time" )
-
-nbu_tir_status="disabled"
-test "$nbu_tir_enabled" = "yes" && nbu_tir_status="enabled"
+test -n "$NBU_TIR_FLAG" && nbu_tir_status="enabled"
 
 UserOutput ""
-UserOutput "Perform NetBackup filesystem restore of all backups at or before ${NBU_ENDTIME[@]} with True Image Restore (TIR) $nbu_tir_status."
+UserOutput "Perform a restore of all filesystem backups at or before $NBU_ENDTIME with True Image Restore (TIR) $nbu_tir_status."
 UserOutput ""

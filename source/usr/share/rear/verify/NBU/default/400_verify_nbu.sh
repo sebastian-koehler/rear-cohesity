@@ -24,10 +24,10 @@ rc=$?
 Log "'bpclntcmd -sv' raw output (rc=$rc):"
 Log "$bpcln_output"
 if test $rc -eq 0 ; then
-	primary_version=$( echo "$bpcln_output" | grep -v '^[[:space:]]*$' | tail -n 1 | sed -e 's/[[:space:]]*$//' )
+    primary_version=$( echo "$bpcln_output" | grep -v '^[[:space:]]*$' | tail -n 1 | sed -e 's/[[:space:]]*$//' )
 else
-	primary_version="unknown"
-	LogPrintError "Could not determine the NetBackup version on Primary Server ${NBU_SERVER} ('bpclntcmd -sv' failed, rc=$rc, non-fatal)."
+    primary_version="unknown"
+    LogPrintError "Could not determine the NetBackup version on Primary Server ${NBU_SERVER} ('bpclntcmd -sv' failed, rc=$rc, non-fatal)."
 fi
 
 # local NetBackup client's own version. Informational only, never fatal.
@@ -36,10 +36,10 @@ rc=$?
 Log "'bpclntcmd -get_local_client_patch_version' raw output (rc=$rc):"
 Log "$bpcln_output"
 if test $rc -eq 0 ; then
-	local_version=$( echo "$bpcln_output" | grep -v '^[[:space:]]*$' | tail -n 1 | sed -e 's/[[:space:]]*$//' )
+    local_version=$( echo "$bpcln_output" | grep -v '^[[:space:]]*$' | tail -n 1 | sed -e 's/[[:space:]]*$//' )
 else
-	local_version="unknown"
-	LogPrintError "Could not determine the local NetBackup client version ('bpclntcmd -get_local_client_patch_version' failed, rc=$rc, non-fatal)."
+    local_version="unknown"
+    LogPrintError "Could not determine the local NetBackup client version ('bpclntcmd -get_local_client_patch_version' failed, rc=$rc, non-fatal)."
 fi
 
 LogPrint "Primary server is running NetBackup ${primary_version}."

@@ -16,8 +16,7 @@ local line key value
 # on whitespace, so a no-space "SERVER=host" line lands entirely in $key
 # and is never recognized as a SERVER line at all.
 while IFS= read -r line ; do
-    echo "$line" | grep -q '^[[:space:]]*#' && continue
-    test -z "$( echo "$line" | tr -d '[:space:]' )" && continue
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
     # Skip a directive with no '=' at all: both sed patterns below no-op
     # when there's no '=' to split on, which would otherwise set
     # NBU_<KEY> to its own key name as the value instead of being skipped.
@@ -25,16 +24,17 @@ while IFS= read -r line ; do
         *=*) ;;
         *) continue ;;
     esac
-    key=$( echo "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*=.*//' | tr '[:lower:]' '[:upper:]' )
+    key=$( echo "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*=.*//' )
+    key="${key^^}"
     value=$( echo "$line" | sed -e 's/^[^=]*=[[:space:]]*//' -e 's/[[:space:]]*$//' )
     test -z "$key" && continue
-    # bp.conf may have more than one SERVER entry (the Primary server
-    # followed by Media servers also trusted via SERVER=) and per
-    # NetBackup's own convention the FIRST SERVER line is always the actual
-    # Primary server. Keep it instead of letting a later SERVER line
-    # silently overwrite NBU_SERVER with a media server. Every other key
-    # (e.g. MEDIA_SERVER) stays last-line-wins: nothing downstream reads
-    # NBU_MEDIA_SERVER today, so that's a non-issue for now.
-    test "$key" = "SERVER" -a -n "$NBU_SERVER" && continue
+    # Only these two keys are read downstream. The FIRST SERVER line is
+    # the Primary server per NetBackup's convention, later ones are
+    # Media servers and must not overwrite it.
+    case "$key" in
+        SERVER) test -n "$NBU_SERVER" && continue ;;
+        CLIENT_NAME) ;;
+        *) continue ;;
+    esac
     export NBU_$key="$value"
 done <"$nbu_bpconf"

@@ -9,16 +9,16 @@
 
 local f=""
 for f in /etc/systemd/system/vxpbx_exchanged.service /usr/lib/systemd/system/vxpbx_exchanged.service; do
-	test -r "$f" && COPY_AS_IS+=( "$f" )
+    test -r "$f" && COPY_AS_IS+=( "$f" )
 done
 test -r "/etc/init.d/vxpbx_exchanged" && COPY_AS_IS+=( /etc/init.d/vxpbx_exchanged )
 
 for f in /etc/systemd/system/netbackup.service /usr/lib/systemd/system/netbackup.service; do
-	test -r "$f" && COPY_AS_IS+=( "$f" )
+    test -r "$f" && COPY_AS_IS+=( "$f" )
 done
 test -r "/etc/init.d/netbackup" && COPY_AS_IS+=( /etc/init.d/netbackup )
 
 if [[ -r /etc/xinetd.d/vnetd || -r /etc/xinetd.d/bpcd || -r /etc/xinetd.d/vopied ]] ; then
-	PROGS+=( xinetd )
-	COPY_AS_IS+=( /etc/xinetd.conf /etc/xinetd.d/bpcd /etc/xinetd.d/vnetd /etc/xinetd.d/vopied )
+    PROGS+=( xinetd )
+    COPY_AS_IS+=( /etc/xinetd.conf /etc/xinetd.d/bpcd /etc/xinetd.d/vnetd /etc/xinetd.d/vopied )
 fi

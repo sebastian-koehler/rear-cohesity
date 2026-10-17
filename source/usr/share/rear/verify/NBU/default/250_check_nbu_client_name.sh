@@ -32,13 +32,13 @@ LogPrint "Original client name in bp.conf: ${bp_conf_client_name:-<unknown>}."
 LogPrint "Current hostname: $current_hostname."
 
 if test -n "$bp_conf_client_name" \
-	&& test "${bp_conf_client_name,,}" != "${current_hostname,,}" ; then
-	LogPrint "Hostname differs from the original client name in bp.conf."
-	LogPrint "CLIENT_NAME will be updated to $current_hostname if you continue below."
-	NBU_CLIENT_RENAMED="yes"
+    && test "${bp_conf_client_name,,}" != "${current_hostname,,}" ; then
+    LogPrint "Hostname differs from the original client name in bp.conf."
+    LogPrint "CLIENT_NAME will be updated to $current_hostname if you continue below."
+    NBU_CLIENT_RENAMED="yes"
 else
-	LogPrint "Hostname matches the original client name in bp.conf."
-	NBU_CLIENT_RENAMED="no"
+    LogPrint "Hostname matches the original client name in bp.conf."
+    NBU_CLIENT_RENAMED="no"
 fi
 
 LogPrint ""
@@ -49,8 +49,8 @@ LogPrint "$( grep -iE '^[[:space:]]*(SERVER|MEDIA_SERVER)' "$nbu_bpconf" )"
 local nbu_server_media_list
 nbu_server_media_list=$( grep -iE '^[[:space:]]*(SERVER|MEDIA_SERVER)[[:space:]]*=' "$nbu_bpconf" | sed -e 's/^[^=]*=[[:space:]]*//' -e 's/[[:space:]]*$//' )
 if test -n "$bp_conf_client_name" && echo "${nbu_server_media_list,,}" | grep -qFx "${bp_conf_client_name,,}" ; then
-        LogPrint ""
-	Error "This client is a NetBackup Primary/Media server. A SERVER or
+    LogPrint ""
+    Error "This client is a NetBackup Primary/Media server. A SERVER or
 MEDIA_SERVER entry in bp.conf matches CLIENT_NAME ($bp_conf_client_name).
 
 Restoring may not work since NetBackup services must be up and running to
@@ -61,21 +61,21 @@ fi
 
 LogPrint ""
 
-local nbu_tir_enabled="yes"
-is_false "$NBU_TRUE_IMAGE_RESTORE" && nbu_tir_enabled="no"
-if test "$nbu_tir_enabled" = "yes" ; then
-        LogPrint "True Image Restore is enabled (NBU_TRUE_IMAGE_RESTORE=true)."
-        LogPrint "TIR prevents files or folders deleted before a backup from being"
-        LogPrint "incorrectly restored during a Point-In-Time restore."
+# Resolved once here, reused by 500_request_pit_restore_parameters.sh and
+# restore/NBU/default/400_restore_with_nbu.sh (same 'rear recover' run):
+NBU_TIR_FLAG=""
+is_false "$NBU_TRUE_IMAGE_RESTORE" || NBU_TIR_FLAG="-T"
+if test -n "$NBU_TIR_FLAG" ; then
+    LogPrint "True Image Restore is enabled (NBU_TRUE_IMAGE_RESTORE=true)."
+    LogPrint "TIR will provide the best DR experience and is enabled by default."
 else
-        LogPrint "True Image Restore is disabled (NBU_TRUE_IMAGE_RESTORE=false)."
-        LogPrint "Without TIR, a restore assembled from a full backup and subsequent"
-        LogPrint "incremental backups may reintroduce deleted or renamed items."
+    LogPrint "True Image Restore is disabled (NBU_TRUE_IMAGE_RESTORE=false)."
+    LogPrint "Without TIR, a restore assembled from a full backup and subsequent"
+    LogPrint "incremental backups may reintroduce deleted or renamed items."
+    LogPrint "TIR will provide the best DR experience and is enabled by default."
+    LogPrint "To change this, edit NBU_TRUE_IMAGE_RESTORE in local.conf/site.conf"
+    LogPrint "before running 'rear recover'."
 fi
-
-LogPrint "TIR will provide the best DR experience and is enabled by default."
-LogPrint "To change this, edit NBU_TRUE_IMAGE_RESTORE in local.conf/site.conf"
-LogPrint "before running 'rear recover'."
 LogPrint ""
 LogPrint "NetBackup services have not been started yet and no certificate has"
 LogPrint "been enrolled. If this restore should use a different Primary or"
@@ -85,13 +85,13 @@ LogPrint ""
 
 read -t $WAIT_SECS -r -p "Press ENTER to continue with the current bp.conf, or enter EXIT to abort [$WAIT_SECS secs]: " 0<&6 1>&7 2>&8
 if [[ "${REPLY^^}" == "EXIT" ]] ; then
-        LogPrint ""
-	Error "User aborted NetBackup restore to edit bp.conf or change the hostname."
+    LogPrint ""
+    Error "User aborted NetBackup restore to edit bp.conf or change the hostname."
 fi
 
 if is_true "$NBU_CLIENT_RENAMED" ; then
-	sed -i "s/^\([[:space:]]*CLIENT_NAME[[:space:]]*=\).*/\1 $current_hostname/" "$nbu_bpconf" || Error "Unable to update CLIENT_NAME in $nbu_bpconf."
-        LogPrint ""
-	LogPrint "Updated CLIENT_NAME to $current_hostname in bp.conf."
-	LogPrint "Restoring under this temporary client name."
+    sed -i "s/^\([[:space:]]*CLIENT_NAME[[:space:]]*=\).*/\1 $current_hostname/" "$nbu_bpconf" || Error "Unable to update CLIENT_NAME in $nbu_bpconf."
+    LogPrint ""
+    LogPrint "Updated CLIENT_NAME to $current_hostname in bp.conf."
+    LogPrint "Restoring under this temporary client name."
 fi

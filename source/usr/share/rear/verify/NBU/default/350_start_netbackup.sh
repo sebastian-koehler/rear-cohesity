@@ -14,23 +14,23 @@ local nbu_nbcertcmd=/usr/openv/netbackup/bin/nbcertcmd
 # check the unit file on disk, not list-unit-files' exit code (always 0 on systemd 219/RHEL7)
 # restart the systemd services since they start automatically with the rescue system
 if has_binary systemctl \
-	&& { test -e /etc/systemd/system/vxpbx_exchanged.service || test -e /usr/lib/systemd/system/vxpbx_exchanged.service ; } ; then
-	systemctl daemon-reload
-	systemctl restart vxpbx_exchanged.service || Error "Unable to restart vxpbx_exchanged via systemd."
-	if test -e /etc/systemd/system/netbackup.service -o -e /usr/lib/systemd/system/netbackup.service ; then
-		systemctl restart netbackup.service || Error "Unable to restart the NetBackup client via systemd."
-	fi
+    && { test -e /etc/systemd/system/vxpbx_exchanged.service || test -e /usr/lib/systemd/system/vxpbx_exchanged.service ; } ; then
+    systemctl daemon-reload
+    systemctl restart vxpbx_exchanged.service || Error "Unable to restart vxpbx_exchanged via systemd."
+    if test -e /etc/systemd/system/netbackup.service -o -e /usr/lib/systemd/system/netbackup.service ; then
+        systemctl restart netbackup.service || Error "Unable to restart the NetBackup client via systemd."
+    fi
 elif test -x /etc/init.d/vxpbx_exchanged ; then
-	/etc/init.d/vxpbx_exchanged start || Error "Unable to start vxpbx_exchanged via /etc/init.d/vxpbx_exchanged."
-	if test -x /etc/init.d/netbackup ; then
-		/etc/init.d/netbackup start || Error "Unable to start the NetBackup client via /etc/init.d/netbackup."
-	fi
+    /etc/init.d/vxpbx_exchanged start || Error "Unable to start vxpbx_exchanged via /etc/init.d/vxpbx_exchanged."
+    if test -x /etc/init.d/netbackup ; then
+        /etc/init.d/netbackup start || Error "Unable to start the NetBackup client via /etc/init.d/netbackup."
+    fi
 elif test -r /etc/xinetd.d/vnetd -o -r /etc/xinetd.d/bpcd -o -r /etc/xinetd.d/vopied ; then
-	xinetd || Error "Unable to start xinetd."
-	test -f /etc/xinetd.d/vnetd || "$nbu_vnetd" -standalone
-	test -f /etc/xinetd.d/bpcd || "$nbu_bpcd" -standalone
+    xinetd || Error "Unable to start xinetd."
+    test -f /etc/xinetd.d/vnetd || "$nbu_vnetd" -standalone
+    test -f /etc/xinetd.d/bpcd || "$nbu_bpcd" -standalone
 else
-	LogPrint "WARNING: no NetBackup startup mechanism (systemd/SysV/xinetd) found in the rescue system."
+    LogPrintError "No NetBackup startup mechanism (systemd/SysV/xinetd) found in the rescue system."
 fi
 
 LogPrint "NetBackup services started."
@@ -56,26 +56,26 @@ LogPrint "The token can be created using the NetBackup WebUI or 'nbcertcmd -crea
 # no timeout: getting a token from the WebUI can take a while. loop until a valid
 # token or 'exit' (the escape hatch).
 while true ; do
-	token=$( UserInput -I NBU_CERT_TOKEN -C -s -r -t 0 -p "Enter NetBackup enrollment token (not displayed as you type):" ) || true
-	if test "$( echo "$token" | tr '[:upper:]' '[:lower:]' )" = "exit" ; then
-		Error "NetBackup certificate enrollment cancelled by user."
-	fi
-	if test -z "$token" ; then
-		LogPrintError "A token is required. Cannot restore without a trusted host certificate. Enter a token, or 'exit' to cancel."
-		continue
-	fi
-	cert_output=$( "$nbu_nbcertcmd" -getCertificate -server "$NBU_SERVER" -token "$token" -force 2>&1 )
-	rc=$?
-	LogPrint ""
-	LogPrint "$cert_output"
-	test $rc -eq 0 && break
-	if echo "$cert_output" | grep -qi "Reissue token is mandatory" ; then
-		LogPrintError ""
-		LogPrintError "A certificate already exists for this client on $NBU_SERVER. Generate and provide a reissue"
-		LogPrintError "token for $current_hostname in the NetBackup WebUI, or 'exit' to cancel."
-	else
-		LogPrintError "Certificate enrollment failed (see output above). Check the token and try again, or 'exit' to cancel."
-	fi
+    token=$( UserInput -I NBU_CERT_TOKEN -C -s -r -t 0 -p "Enter NetBackup enrollment token (not displayed as you type):" ) || true
+    if test "${token,,}" = "exit" ; then
+        Error "NetBackup certificate enrollment cancelled by user."
+    fi
+    if test -z "$token" ; then
+        LogPrintError "A token is required. Cannot restore without a trusted host certificate. Enter a token, or 'exit' to cancel."
+        continue
+    fi
+    cert_output=$( "$nbu_nbcertcmd" -getCertificate -server "$NBU_SERVER" -token "$token" -force 2>&1 )
+    rc=$?
+    LogPrint ""
+    LogPrint "$cert_output"
+    test $rc -eq 0 && break
+    if echo "$cert_output" | grep -qi "Reissue token is mandatory" ; then
+        LogPrintError ""
+        LogPrintError "A certificate already exists for this client on $NBU_SERVER. Generate and provide a reissue"
+        LogPrintError "token for $current_hostname in the NetBackup WebUI, or 'exit' to cancel."
+    else
+        LogPrintError "Certificate enrollment failed (see output above). Check the token and try again, or 'exit' to cancel."
+    fi
 done
 
 LogPrint "NetBackup host certificate enrolled successfully."
