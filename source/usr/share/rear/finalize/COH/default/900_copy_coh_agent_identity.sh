@@ -8,7 +8,10 @@
 # recovered system boots back up under a different name than the one the
 # new identity was registered with.
 
-is_true "$COH_AGENT_IDENTITY_RESET" || return 0
+if ! is_true "$COH_AGENT_IDENTITY_RESET" ; then
+    LogPrint "Cohesity agent identity was not reset. The original identity comes back with the restore, no registration is needed after reboot."
+    return 0
+fi
 
 local coh_agent_cfg=/etc/cohesity-agent/agent.cfg
 local coh_agent_identity_files=( "$coh_agent_cfg" /etc/cohesity-agent/server_cert /var/cohesity/telemetry/hostuuid )
@@ -31,7 +34,7 @@ current_hostname="$( hostname )" || Error "Failed to determine current hostname"
 
 if test "${restored_hostname,,}" != "${current_hostname,,}" ; then
     LogPrint "The hostname in the restored $coh_agent_cfg (${restored_hostname:-<unknown>}) differs from the current hostname ($current_hostname)."
-    LogPrint "Skipping the Cohesity agent identity copy. The Cohesity agent on the recovered system may need to be registered again after reboot."
+    LogPrint "Skipping the Cohesity agent identity copy. The original identity from the backup is kept, no registration is needed after reboot."
     return 0
 fi
 

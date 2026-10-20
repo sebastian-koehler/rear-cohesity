@@ -37,8 +37,10 @@ function coh_reset_agent_identity () {
     LogPrint "
 The Cohesity agent identity has been reset in the recovery environment. Register the
 new agent with the Cohesity cluster and run a Physical Server File & Folder recovery
-job when instructed. The original agent registration/identity remains untouched and
-does not need to be re-registered.
+job when instructed. This new identity is only used during the recovery. If the
+recovered system keeps the same hostname it is copied to the recovered system after
+the restore, otherwise the original identity comes back with the restore. In both
+cases no further registration is needed after reboot.
 "
 }
 
@@ -91,7 +93,7 @@ while true ; do
         return 0
     fi
     if is_false "$reset_answer" ; then
-        LogPrint "Keeping the existing Cohesity agent identity."
+        LogPrint "Keeping the existing Cohesity agent identity. The restore brings back the original identity, no registration is needed after reboot."
         return 0
     fi
     UserOutput "Answer 'yes' or 'no'"
