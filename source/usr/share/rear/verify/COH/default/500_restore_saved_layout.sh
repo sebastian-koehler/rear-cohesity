@@ -23,22 +23,16 @@ while true ; do
 Restore the saved disk layout of this client now.
 
 In the Cohesity Data Cloud console (or via its REST API) start a Physical Server
-File & Folder recovery of this host and select only:
+File & Folder recovery of this host. Select the folder $coh_layout_dir for
+restore. It must contain a disklayout.conf file.
 
-    $coh_layout_dir/disklayout.conf
-    $coh_layout_dir/config   (optional)
+Restore the data into: $coh_saved_dir
 
-Recover to an ALTERNATE location on this host and use this path as the target:
-
-    $coh_saved_dir
-
-The restored files can end up in a subdirectory of that path, this is fine.
-Wait until the Cohesity recovery job has finished.
-
-Next press ENTER to check that the disk layout was restored.
-Type 'exit' to abort the recovery.
+The restored files can end up in a subdirectory of that path. Wait until the
+Cohesity recovery job has finished and press ENTER to verify the restored disk
+layout. Type 'exit' to abort the recovery.
 "
-    coh_choice="$( UserInput -I COH_SAVED_LAYOUT_RESTORE -t 0 -p "Press ENTER to check the restored disk layout or type 'exit' to abort" -D 'check' )"
+    coh_choice="$( UserInput -I COH_SAVED_LAYOUT_RESTORE -t 0 -D 'check' )"
     if test "$coh_choice" = "exit" ; then
         Error "Aborted by the user, the saved disk layout was not restored. Set COH_RESTORE_SAVED_LAYOUT=false to use the disk layout of this recovery image instead."
     fi
