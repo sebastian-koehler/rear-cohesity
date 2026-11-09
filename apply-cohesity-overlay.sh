@@ -142,7 +142,7 @@ do_apply() {
         rm -rf "$target_root/$d"
         if [[ -d "$source_share/$d" ]] ; then
             mkdir -p "$(dirname "$target_root/$d")"
-            cp -a "$source_share/$d" "$target_root/$d"
+            cp -a --no-preserve=ownership "$source_share/$d" "$target_root/$d"
         fi
         # else: the backend removed this directory entirely -- leaving it
         # deleted on the target is correct.
@@ -158,7 +158,7 @@ do_apply() {
         if [[ -f "$source_tree/$doc_item" ]] ; then
             echo "Copying $doc_item ..."
             mkdir -p "$target_root/$(dirname "$doc_item")"
-            cp -a "$source_tree/$doc_item" "$target_root/$doc_item"
+            cp -a --no-preserve=ownership "$source_tree/$doc_item" "$target_root/$doc_item"
         fi
     done
 
@@ -202,7 +202,9 @@ splice_backend_block() {
         } > "$tmp_conf"
     fi
 
-    mv "$tmp_conf" "$old_conf"
+    # write into the existing file so its mode, owner and SELinux label stay
+    cat "$tmp_conf" > "$old_conf"
+    rm -f "$tmp_conf"
 }
 
 # --- revert mode: restore exactly what backup_target recorded ---
