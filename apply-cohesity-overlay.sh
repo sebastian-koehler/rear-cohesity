@@ -187,7 +187,14 @@ splice_backend_block() {
     if [[ -n "$old_anchor" ]] ; then
         old_start=$(( old_anchor - 1 ))
         old_end=$(awk -v s="$old_anchor" 'NR>s && $0=="####"{print NR; exit}' "$old_conf")
-        test -n "$old_end" || { echo "ERROR: could not find closing #### for the existing BACKUP=${backend} block." >&2; exit 1; }
+        # old style blocks have no closing ####, they end before the "##" line of the next backend block
+        local next_anchor
+        next_anchor=$(awk -v s="$old_anchor" 'NR>s && /^# BACKUP=/{print NR; exit}' "$old_conf")
+        if [[ -n "$next_anchor" ]] && { [[ -z "$old_end" ]] || (( old_end > next_anchor )) ; } ; then
+            old_end=$(( next_anchor - 2 ))
+            [[ -z "$(sed -n "${old_end}p" "$old_conf")" ]] && old_end=$(( old_end - 1 ))
+        fi
+        test -n "$old_end" || { echo "ERROR: could not find the end of the existing BACKUP=${backend} block." >&2; exit 1; }
 
         echo "Replacing existing BACKUP=${backend} block in default.conf (lines $old_start-$old_end) ..."
         { sed -n "1,$(( old_start - 1 ))p" "$old_conf"
